@@ -1,5 +1,12 @@
 # personal-editor
 
+[![version](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2FAMZ-jpcslr%2Fpersonal-editor%2Fmain%2F.claude-plugin%2Fplugin.json&query=%24.version&prefix=v&label=version&color=3F7F5B)](CHANGELOG.md)
+[![test](https://github.com/AMZ-jpcslr/personal-editor/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/AMZ-jpcslr/personal-editor/actions/workflows/test.yml)
+[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3F7F5B)](#インストール)
+[![License: MIT](https://img.shields.io/badge/license-MIT-3F7F5B)](LICENSE)
+
+![原稿用紙に書かれた申請書の下書き。根拠資料と違う 0.9% に赤で丸が付き、60 字の上限を超えた 14 字が赤字になっている](docs/images/hero.png)
+
 > An Agent Skill that writes and edits Japanese articles, papers, and grant applications based on your own past documents.
 > It searches your files with a local index and verifies length, notation, style, and numbers with deterministic Python scripts.
 > The scripts run fully offline and need only Python 3.10+ (standard library).
@@ -13,6 +20,8 @@
 1. **自分の文書を、トークンを使わずに探す**: 過去の実績や言い回しはモデルの知識にありません。手元の SQLite 索引で検索し、必要な抜粋だけをエージェントに渡します。検索処理そのものにトークンはかかりません。
 2. **3 つのモードと機密の隔離**: 記事（`article`）、論文（`paper`）、申請書（`application`）で書き方を切り替えます。`confidential` で登録した文書は、記事を書くときの検索から自動で外れます。
 3. **数えれば分かることはプログラムで確かめる**: 文字数、表記ゆれ、文体の混在、数値の転記ミスを、毎回同じ結果を返す Python スクリプトで検証します。モデルの「確認しました」に頼りません。
+
+![作業の流れ。Python スクリプトが過去の文書を探し、AI エージェントが原稿を書き、Python スクリプトが検証する。誤りがあれば直して再検証する](docs/images/how-it-works.png)
 
 ## 機能
 
@@ -170,6 +179,10 @@ python -B skills/personal-editor/tests/test_personal_editor.py -v
 ```
 
 テストは一時フォルダだけを使い、`~/.personal-editor/` には触れません。
+
+## 参加する
+
+不具合の報告や提案は [Issue](https://github.com/AMZ-jpcslr/personal-editor/issues) へお寄せください。変更を送る前に[貢献ガイド](CONTRIBUTING.md)と[行動規範](CODE_OF_CONDUCT.md)をご覧ください。脆弱性は[セキュリティ方針](SECURITY.md)に沿って非公開で報告してください。更新内容は[変更履歴](CHANGELOG.md)にまとめています。
 
 ## ライセンス
 

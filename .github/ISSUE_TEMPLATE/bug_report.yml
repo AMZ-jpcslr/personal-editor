@@ -1,0 +1,33 @@
+name: 不具合の報告 / Bug report
+description: 期待どおりに動かないことを知らせる
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        実在の文書や個人情報は貼らず、短い架空の文章に置き換えてください。出力に含まれるパスや抜粋にもご注意ください。
+  - type: textarea
+    id: what
+    attributes:
+      label: 起きたことと、期待していたこと
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 再現の手順
+      description: 依頼文、実行したコマンド、架空の原稿や根拠資料など
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: 出力（JSON など）
+      render: json
+  - type: input
+    id: environment
+    attributes:
+      label: 環境
+      placeholder: Windows 11 / Python 3.12 / Claude Code / personal-editor 1.0.1
+    validations:
+      required: true
