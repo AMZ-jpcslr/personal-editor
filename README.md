@@ -1,0 +1,175 @@
+# personal-editor
+
+> An Agent Skill that writes and edits Japanese articles, papers, and grant applications based on your own past documents.
+> It searches your files with a local index and verifies length, notation, style, and numbers with deterministic Python scripts.
+> The scripts run fully offline and need only Python 3.10+ (standard library).
+
+自分の過去の文章を根拠と手本にして、記事・論文・申請書を執筆・推敲する Agent Skill です。Claude Code など、`SKILL.md` 形式のスキルに対応した AI エージェントで動きます。
+
+## なぜモデルが賢くなっても役に立つのか
+
+文章の巧さはモデルの進化で上がります。一方、次の 3 つはモデルの性能だけでは解決しません。このスキルはそこだけを受け持ちます。
+
+1. **自分の文書を、トークンを使わずに探す**: 過去の実績や言い回しはモデルの知識にありません。手元の SQLite 索引で検索し、必要な抜粋だけをエージェントに渡します。検索処理そのものにトークンはかかりません。
+2. **3 つのモードと機密の隔離**: 記事（`article`）、論文（`paper`）、申請書（`application`）で書き方を切り替えます。`confidential` で登録した文書は、記事を書くときの検索から自動で外れます。
+3. **数えれば分かることはプログラムで確かめる**: 文字数、表記ゆれ、文体の混在、数値の転記ミスを、毎回同じ結果を返す Python スクリプトで検証します。モデルの「確認しました」に頼りません。
+
+## 機能
+
+### 過去文書の検索
+
+- 対応形式: `.md` `.txt` `.tex` `.docx` `.xlsx`（追加インストール不要）、`.pdf`（任意で `pypdf` を入れた場合）
+- 事実の資料（`knowledge`）と文体の手本（`style-anchor`）を分けて扱います。手本の中の事実が、自分の実績として混ざるのを防ぎます。
+- 公開範囲は `public` / `private` / `confidential` の 3 段階です。普通の名前のフォルダに申請書や NDA などの名前のファイルが混ざっていると、索引の作成時に警告します。
+
+### 決定論的な検証
+
+| 対象 | 内容 |
+|---|---|
+| 文字数・語数 | 4 通りの数え方（空白・改行の扱い別）、`--max-words` による英文の語数制限 |
+| 設問ごとの上限 | 見出しに `<!-- max-chars: 400 -->` と書くと、その節だけを数えて判定 |
+| 表記と文体 | 表記ゆれ、です・ます調と だ・である調の混在 |
+| AI らしい定型句 | 厳選した定型句・誇張・冗長表現を警告 |
+| 数値の照合 | 根拠資料と、単位・桁・符号まで含めて照合。Excel の % 書式と日付書式にも対応 |
+| 手本との比較 | 平均文長と漢字率の差を参考情報として表示 |
+
+### 個人ルール
+
+「今後は『ユーザー』に統一して」のように頼むと、確認のうえで保存し、次回から検証に使います。登録、一覧、削除（`add-rule` / `list-rules` / `remove-rule`）はエージェントが実行します。
+
+## インストール
+
+必要なのは Python 3.10 以上だけです。
+
+### 方法 1: Agent Skills CLI
+
+Node.js が必要です。`-g` を付けると、すべてのプロジェクトで使えます。
+
+```bash
+npx skills add AMZ-jpcslr/personal-editor -g
+```
+
+### 方法 2: 手動で配置
+
+リポジトリをダウンロードし、`skills/personal-editor` フォルダを、使うエージェントに合わせて次のどちらかに置きます。
+
+| エージェント | 配置先 |
+|---|---|
+| Claude Code | `~/.claude/skills/personal-editor` |
+| Codex など `~/.agents/skills` を読むもの | `~/.agents/skills/personal-editor` |
+
+macOS / Linux:
+
+```bash
+git clone https://github.com/AMZ-jpcslr/personal-editor.git
+mkdir -p ~/.claude/skills
+cp -R personal-editor/skills/personal-editor ~/.claude/skills/
+```
+
+Windows（PowerShell）:
+
+```powershell
+git clone https://github.com/AMZ-jpcslr/personal-editor.git
+New-Item -ItemType Directory -Force "$HOME\.claude\skills" | Out-Null
+Copy-Item -Recurse personal-editor\skills\personal-editor "$HOME\.claude\skills\"
+```
+
+### 方法 3: Claude Code プラグイン
+
+Claude Code のセッションで次を入力します（v2.1.337 以降）。
+
+```text
+/plugin install AMZ-jpcslr/personal-editor
+```
+
+インストールせずに試す場合は、クローンしたフォルダを指定して起動します。
+
+```bash
+claude --plugin-dir ./personal-editor
+```
+
+## クイックスタート
+
+コマンドを覚える必要はありません。書きたいものを伝えるだけです。
+
+```text
+あなた: 在庫管理を自動化した話を、ブログ記事に書いて
+
+AI:     過去の文章が入っているフォルダやファイルはありますか？
+        （なくてもこのまま執筆・検証から始められます）
+
+あなた: Documents の blog フォルダにあるよ
+
+AI:     （登録、索引の作成、検索、執筆、検証まで進めて、原稿を渡す）
+```
+
+初回の設定はこの 1 往復で終わります。機密らしい資料が見つかったときだけ、記事に使わないようにするかを確認します。「ない」と答えれば、登録せずに書き始めます。
+
+依頼の例:
+
+- **記事**: 「この作業メモを note の記事にして。いつもの文体で」
+- **論文**: 「results.csv を根拠に、考察の節を推敲して。英文要旨は 200 語以内で」
+- **申請書**: 「補助金の『事業の目的』を 400 字以内で書いて。実績は実績表.xlsx と照合して」
+
+### 検証結果の例
+
+エージェントは、原稿を渡す前に `linter.py check` を実行します。次は、60 字の上限を超え、目標値を `0.8%` から `0.9%` に写し間違えた申請書の結果です（抜粋）。
+
+```json
+{
+  "status": "fail",
+  "errors": [
+    {
+      "code": "SECTION_MAX_CHARS_EXCEEDED",
+      "line": 1,
+      "heading": "1. 事業の目的",
+      "count": 75,
+      "max_chars": 60,
+      "excess": 15,
+      "message": "「1. 事業の目的」は form_lf で 75 字。上限 60 字を 15 字超えています"
+    }
+  ],
+  "warnings": [
+    {
+      "code": "UNVERIFIED_NUMBER",
+      "line": 3,
+      "found": "0.9%",
+      "candidates": [
+        { "text": "0.8%", "origin": "results.csv:3" },
+        { "text": "3.2%", "origin": "results.csv:2" }
+      ],
+      "message": "「0.9%」は根拠資料に見つかりません"
+    }
+  ]
+}
+```
+
+## 安全性とプライバシー
+
+- **スクリプトは通信しません。** ネットワーク用のモジュールを使っていないことを、テストで静的に検査しています。
+- **ただし、検索で見つかった抜粋と原稿は、使っている AI エージェントに渡ります。** その先の扱いは、エージェントの提供元の規約と設定に従います。外部のモデルに渡せない文書は登録しないでください。
+- 索引と個人ルールは `~/.personal-editor/` に保存します。場所は環境変数 `PERSONAL_EDITOR_HOME` で変えられます。スキルのフォルダには書き込みません。
+- 登録するのは、利用者が示したフォルダやファイルだけです。推測で登録しないよう、エージェントに指示しています。
+- 元の文書は、頼まれない限り上書きせず、別名で保存するよう指示しています。
+- 細工された Office ファイル（XXE）と、シンボリックリンクやジャンクションによる登録フォルダ外の読み取りを防ぎます。
+
+## できないこと
+
+- **意味による検索**: 語の一致で探すため、ベクトル検索（RAG）のような言い換えの吸収はしません。エージェントが 2〜3 通りの検索語を試して補います。
+- **高度な文法解析**: 係り受けや助詞の誤りは調べません。必要なら textlint などを併用してください。
+- **計算の検算**: 数値が根拠資料にあるかは調べますが、合計や増減率の計算が正しいかは調べません。
+- **機密の完全な判別**: 名前による警告は補助です。中身を読んで機密かどうかを判定するものではありません。
+
+日本語の文体を整えるほかのスキルと組み合わせて使えます。
+
+## テスト
+
+```bash
+python -B skills/personal-editor/tests/test_personal_editor.py -v
+```
+
+テストは一時フォルダだけを使い、`~/.personal-editor/` には触れません。
+
+## ライセンス
+
+[MIT](LICENSE)

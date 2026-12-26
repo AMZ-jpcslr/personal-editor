@@ -1,0 +1,88 @@
+{
+  "version": 1,
+  "style": {
+    "article": {"expected": null, "tie": "desu_masu", "mixed_severity": "warning"},
+    "paper": {"expected": "da_dearu", "tie": "da_dearu", "mixed_severity": "error"},
+    "application": {"expected": null, "tie": "da_dearu", "mixed_severity": "error"}
+  },
+  "variants": [
+    {"preferred": "ユーザー", "variants": ["ユーザ"], "modes": ["article", "application"]},
+    {"preferred": "サーバー", "variants": ["サーバ"], "modes": ["article", "application"]},
+    {"preferred": "コンピューター", "variants": ["コンピュータ"], "modes": ["article", "application"]},
+    {"preferred": "インターフェース", "variants": ["インタフェース", "インターフェイス", "インタフェイス"], "modes": ["article", "application"]},
+    {"preferred": "ソフトウェア", "variants": ["ソフトウエア"]},
+    {"preferred": "ハードウェア", "variants": ["ハードウエア"]},
+    {"preferred": "シミュレーション", "variants": ["シュミレーション"]},
+    {"preferred": "コミュニケーション", "variants": ["コミニュケーション", "コミュニュケーション"]},
+    {"preferred": "GitHub", "variants": ["Github", "GitHUB"]},
+    {"preferred": "JavaScript", "variants": ["Javascript"]},
+    {"preferred": "TypeScript", "variants": ["Typescript"]},
+    {"preferred": "YouTube", "variants": ["Youtube"]},
+    {"preferred": "できる", "variants": ["出来る"]},
+    {"preferred": "できます", "variants": ["出来ます"]},
+    {"preferred": "できない", "variants": ["出来ない"]},
+    {"preferred": "できた", "variants": ["出来た"]},
+    {"preferred": "いたします", "variants": ["致します"]},
+    {"preferred": "てください", "variants": ["て下さい"]},
+    {"preferred": "でください", "variants": ["で下さい"]},
+    {"preferred": "ていただ", "variants": ["て頂"]},
+    {"preferred": "行う", "variants": ["行なう"]},
+    {"preferred": "行っ", "variants": ["行なっ"]},
+    {"preferred": "表す", "variants": ["表わす"]},
+    {"preferred": "現れ", "variants": ["現われ"]},
+    {"preferred": "なお、", "variants": ["尚、"]},
+    {"preferred": "さらに", "variants": ["更に"]},
+    {"preferred": "すなわち", "variants": ["即ち"]},
+    {"preferred": "ほとんど", "variants": ["殆ど"]},
+    {"preferred": "すべて", "variants": ["全て"], "modes": ["paper"]}
+  ],
+  "okurigana_groups": [
+    ["見積もり", "見積り"],
+    ["見積もる", "見積る"],
+    ["少ない", "少い"],
+    ["行ない", "行い"],
+    ["行なわ", "行わ"],
+    ["伴なう", "伴う"],
+    ["異なる", "異る"]
+  ],
+  "okurigana_exclude": [
+    "生物", "食物", "作物", "書物", "品物", "行方", "見方", "味方", "切手", "上手", "下手", "組合",
+    "割合", "場合", "具合", "落葉", "引力", "出力", "入力", "分野", "立場", "合計", "合法", "話題",
+    "見本", "見地", "成立", "定義", "決定", "取材", "取得", "出方", "出願", "受験", "使命", "開発",
+    "引用", "育成", "残高", "続出", "動物", "思考", "考案", "書式", "読者", "書類", "乗車", "見学"
+  ],
+  "ng_words": {
+    "article": [
+      {"pattern": "いかがでした(?:か|でしょうか)", "message": "定型の締めです。読者が次に取れる行動や結論に置き換えます", "severity": "warning"},
+      {"pattern": "と言えるでしょう|といえるでしょう|と言えるのではないでしょうか", "message": "断定を避けた締めです。根拠があるなら言い切ります", "severity": "warning"},
+      {"pattern": "ことができます|ことができる|ことが可能(?:です|だ|である)", "message": "冗長な可能表現です。「〜できます」「〜できる」等へ簡潔にできます", "severity": "warning"},
+      {"pattern": "重要な役割を果た|不可欠(?:です|だ|である)|欠かせません|欠かせない存在", "message": "抽象的な重要性の強調です。何がどう変わるかを具体例や実測で示します", "severity": "warning"},
+      {"pattern": "(?:まず|最初)に、?[^。\\n]{0,12}(?:見ていき|確認していき|紹介していき|解説していき)ましょう|本記事では[^。\\n]{0,24}(?:解説|紹介)します", "message": "AIに多い定型の導入句です。読者が得る結果や本題から直接入ります", "severity": "warning"},
+      {"pattern": "単なる[^。\\n]{1,20}ではなく", "message": "AIに多い対比構文です。多用を避け、主張を直接述べます", "severity": "warning"},
+      {"pattern": "(?:^|[。\\n])(?:まとめると|総じて|以上のことから)、", "message": "定型のまとめ句です。結論そのものを直接書きます", "severity": "warning"}
+    ],
+    "paper": [
+      {"pattern": "すごく|すごい|凄い|めっちゃ|とっても|とても", "message": "口語の強調です。数値か「顕著に」等の客観表現にします", "severity": "error"},
+      {"pattern": "やっぱり|(?<!赤)ちゃんと|ちょっと|いっぱい|どんどん|だんだん|なんか(?=[、。はがをもに])|いろんな|色んな", "message": "口語表現です", "severity": "error"},
+      {"pattern": "(?<![だ])けど(?=[、。]|も)|(?:^|[。\\n])(?:でも|だけど|なので|だから|あと)、|っていう|ってこと|じゃな[いくか]|とか(?=[、。をがの])|(?<!試)みたいな", "message": "口語の接続・助詞です。「しかし」「したがって」「などの」等にします", "severity": "error"},
+      {"pattern": "と思う|と思います|と思った|と思っ(?=て)|気がする|気がし(?=[たま])|かもしれない|かもしれません|たぶん|多分(?![野岐])|なんとなく|おそらく", "message": "曖昧または主観的な表現です。根拠を示して「と考えられる」「可能性がある」等にします", "severity": "error"},
+      {"pattern": "と思われる|だろう|でしょう", "message": "推量です。根拠の有無を確認します", "severity": "warning"},
+      {"pattern": "非常に|極めて|かなりの|かなり(?=[高低多少大小良悪強弱])|多くの場合|近年", "message": "程度や時期が曖昧です。数値・期間・引用で示します", "severity": "warning"},
+      {"pattern": "画期的|革新的|飛躍的|抜本的|劇的", "message": "過大な形容です。先行手法との定量差や新規性の構造で示します", "severity": "warning"},
+      {"pattern": "重要な役割を果た|不可欠である|多角的な視点|包括的なアプローチ|新たな地平", "message": "抽象的な定型句です。具体的な寄与・条件・範囲で記述します", "severity": "warning"},
+      {"pattern": "ことが可能である|することができる", "message": "冗長な表現です。「〜できる」「〜可能である」等へ簡潔にできます", "severity": "warning"}
+    ],
+    "application": [
+      {"pattern": "すごく|すごい|凄い|めっちゃ|とっても|とても", "message": "口語の強調です。数値で示します", "severity": "error"},
+      {"pattern": "やっぱり|(?<!赤)ちゃんと|ちょっと|いっぱい|どんどん|だんだん|なんか(?=[、。はがをもに])|いろんな|色んな", "message": "口語表現です", "severity": "error"},
+      {"pattern": "(?<![だ])けど(?=[、。]|も)|(?:^|[。\\n])(?:でも|だけど|なので|だから|あと)、|っていう|ってこと|じゃな[いくか]|とか(?=[、。をがの])|(?<!試)みたいな", "message": "口語の接続・助詞です", "severity": "error"},
+      {"pattern": "と思う|と思います|と思った|と思っ(?=て)|気がする|気がし(?=[たま])|かもしれない|かもしれません|たぶん|多分(?![野岐])|なんとなく|おそらく", "message": "曖昧な表現です。計画や見込みとして根拠つきで言い切ります", "severity": "error"},
+      {"pattern": "だろう|でしょう|と思われ", "message": "推量です。見込みの根拠を示します", "severity": "warning"},
+      {"pattern": "頑張|がんば|努力し|努めて|努めます|努める", "message": "姿勢だけでは評価されません。担当・期限・手順・数値で示します", "severity": "warning"},
+      {"pattern": "非常に|極めて|大幅に|飛躍的に|様々な|さまざまな|多くの", "message": "程度が曖昧です。数値か具体例で示します", "severity": "warning"},
+      {"pattern": "画期的|革新的|抜本的|劇的|圧倒的", "message": "根拠のない誇大表現と見なされます。比較値・実績・具体的仕組みで示します", "severity": "warning"},
+      {"pattern": "相乗効果|シナジー|多角的な視点|包括的なアプローチ|重要な役割を果た|不可欠(?:です|だ|である)|実現に寄与", "message": "中身が伝わりにくい抽象表現です。具体的な連携内容・手順・成果指標に置き換えます", "severity": "warning"},
+      {"pattern": "ことができます|ことができる|ことが可能(?:です|だ|である)", "message": "冗長な可能表現です。文字数節約のため「〜できる」「〜可能」等へ簡潔にできます", "severity": "warning"}
+    ]
+  }
+}

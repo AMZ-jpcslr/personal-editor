@@ -1,0 +1,11 @@
+{
+  "name": "personal-editor",
+  "version": "1.0.0",
+  "description": "Local-first Japanese writing and editing skill grounded in your own past documents, with deterministic Python checks for length, notation, style, and numbers. 自分の過去文書に基づいて、記事・論文・申請書を執筆・推敲するスキル。",
+  "author": {
+    "name": "AMZ-jpcslr"
+  },
+  "repository": "https://github.com/AMZ-jpcslr/personal-editor",
+  "license": "MIT",
+  "keywords": ["writing", "editor", "japanese", "paper", "grant", "linter", "local-search", "agent-skills"]
+}
