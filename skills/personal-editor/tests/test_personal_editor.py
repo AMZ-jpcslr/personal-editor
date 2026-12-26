@@ -458,6 +458,7 @@ class RetrieverTest(EditorTestCase):
         self.assertFalse(result["initialized"])
         self.assertIn("add-source --path <PATH> --build", result["next_action"])
         self.assertIn("未登録のまま進めてもよい", result["next_action"])
+        self.assertIn("質問せずに進める", result["next_action"])
         self.assertFalse(self.home.exists())
         self.add(self.write("a.md", "本文"))
         self.assertTrue(self.run_script("retriever.py", "status")["needs_build"])
@@ -466,6 +467,52 @@ class RetrieverTest(EditorTestCase):
         self.assertTrue(result["initialized"])
         self.assertFalse(result["needs_build"])
         self.assertEqual((result["sources"], result["documents"], result["has_style_anchor"]), (1, 1, False))
+
+    def test_changed_files_are_detected_without_build(self):
+        edited = self.write("edited.md", "検品工程の不良率は3.2%であった。")
+        moved = self.write("moved.md", "倉庫の移転を検討した。")
+        self.add(self.docs)
+        self.build()
+        status = self.run_script("retriever.py", "status")
+        self.assertEqual((status["needs_build"], status["changes"]),
+                         (False, {"added": 0, "updated": 0, "removed": 0}))
+        self.assertEqual(self.query("不良率")["warnings"], [])
+
+        edited.write_text("検品工程の不良率は1.75%であった。", encoding="utf-8")
+        moved.rename(self.root / "moved.md")
+        self.write("new.md", "溶接の実績をまとめた。")
+        status = self.run_script("retriever.py", "status")
+        self.assertEqual((status["needs_build"], status["changes"]),
+                         (True, {"added": 1, "updated": 1, "removed": 1}))
+        self.assertIn("build", status["next_action"])
+        for text, path in (("不良率", edited), ("倉庫", moved)):
+            warning = next(w for w in self.query(text)["warnings"] if w["code"] == "INDEX_OUTDATED")
+            self.assertEqual(warning["paths"], [str(path)])
+
+        self.build()
+        self.assertFalse(self.run_script("retriever.py", "status")["needs_build"])
+        result = self.query("不良率")
+        self.assertIn("1.75%", result["hits"][0]["excerpt"])
+        self.assertEqual(result["warnings"], [])
+        self.assertEqual(self.query("倉庫")["hits"], [])
+        self.assertEqual(len(self.query("溶接")["hits"]), 1)
+
+    def test_outdated_style_anchor_is_reported(self):
+        anchor = self.write("anchor.md", "短く書く。事実を先に置く。")
+        self.add(anchor, "style-anchor", "article")
+        self.build()
+        anchor.write_text("長く書くこともある。順序は問わない。", encoding="utf-8")
+        result = self.query("事実", "--mode", "article", "--include-style-anchors")
+        self.assertEqual(self.codes(result["warnings"]), ["INDEX_OUTDATED"])
+
+    def test_unreadable_file_does_not_request_build_forever(self):
+        self.write("ok.md", "本文である。")
+        broken = self.write("broken.docx", "壊れたファイル")
+        self.add(self.docs)
+        self.assertEqual(self.build()["failed"], 1)
+        self.assertFalse(self.run_script("retriever.py", "status")["needs_build"])
+        broken.write_bytes(b"still broken, but changed")
+        self.assertEqual(self.run_script("retriever.py", "status")["changes"]["added"], 1)
 
     def test_japanese_ranking(self):
         topics = {
@@ -854,6 +901,14 @@ total = 4567
         result = self.lint("売上は[要確認: 1,500万円か]である。", "application")
         self.assertEqual(result["metrics"]["needs_confirmation"], 1)
 
+    def test_confirmation_markers_in_tables_and_quotes(self):
+        text = ("事業の目的を示す。\n\n| 項目 | 値 |\n|---|---|\n| 検品漏れ率 | [要確認: 値] |\n\n"
+                "> 引用元は【要確認: 出典】である。\n\n```\n[要確認: コード例]\n```\n")
+        result = self.lint(text, "application")
+        self.assertEqual(result["metrics"]["needs_confirmation"], 2)
+        self.assertEqual([(w["line"], w["found"]) for w in result["warnings"] if w["code"] == "NEEDS_CONFIRMATION"],
+                         [(5, "[要確認: 値]"), (7, "【要確認: 出典】")])
+
     def test_signed_numbers_and_ranges(self):
         self.assertEqual(self.numbers("前月比-5.2%である。", "前月比 +5.2%"), ["-5.2%"])
         self.assertEqual(self.numbers("営業利益は▲1,200万円、−1,200万円、-12,000,000円である。",
@@ -991,6 +1046,8 @@ class StaticTest(unittest.TestCase):
         text = (SKILL_DIR / "SKILL.md").read_text(encoding="utf-8")
         self.assertTrue(text.startswith("---\nname: personal-editor\ndescription: "))
         self.assertLessEqual(len(text.split("\n")[2]), 1024)
+        self.assertIn("過去文書について尋ねず、すぐ Step 1 へ進む", text)
+        self.assertIn("毎回 `indexer.py build` を実行する", text)
         for mode in common.MODES:
             self.assertTrue((SKILL_DIR / "references" / f"mode-{mode}.md").is_file())
         for name in ("README.md", "CHANGELOG.md"):

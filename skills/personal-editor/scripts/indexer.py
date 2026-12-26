@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 import re
 import sys
@@ -180,6 +181,44 @@ def is_sensitive_inside(path: str, source: dict, sources: list[dict]) -> bool:
     return bool(SENSITIVE_PATH_RE.search(relative)) and common.effective_scope(path, sources) != "confidential"
 
 
+def scan_targets(sources: list[dict], warnings: list[dict]):
+    """索引の対象になる (キー, パス, ソース) を、役割ごとに重複なく返す。"""
+    seen = set()
+    for source in sources:
+        for path in scan_source(source, warnings):
+            key = (str(path), source["role"])
+            if key in seen or common.covering_source(key[0], key[1], sources) is not source:
+                continue
+            seen.add(key)
+            yield key, path, source
+
+
+def pending_changes(conn, sources: list[dict]) -> dict:
+    """前回の build 以降に、登録先で追加・更新・削除されたファイルの数を返す。索引は変えない。
+
+    読めなかったファイルは、内容が変わるまで数えない（build しても解消しないため）。
+    """
+    known = {(row["path"], row["role"]): (row["mtime_ns"], row["size"])
+             for row in conn.execute("SELECT path, role, mtime_ns, size FROM documents")}
+    unreadable = {tuple(item) for item in json.loads(common.get_meta(conn, "unreadable") or "[]")}
+    changes = {"added": 0, "updated": 0, "removed": 0}
+    seen = set()
+    for key, path, _ in scan_targets(sources, []):
+        seen.add(key)
+        try:
+            info = path.stat()
+        except OSError:
+            continue
+        stamp = (info.st_mtime_ns, info.st_size)
+        if known.get(key) == stamp or (*key, *stamp) in unreadable:
+            continue
+        if path.suffix.lower() == ".pdf" and not common.pdf_available():
+            continue
+        changes["updated" if key in known else "added"] += 1
+    changes["removed"] = len(known.keys() - seen)
+    return changes
+
+
 def build(rebuild: bool) -> dict:
     sources = common.load_config()["sources"]
     if not sources:
@@ -194,51 +233,51 @@ def build(rebuild: bool) -> dict:
         common.reconcile(conn, sources)
         known = {(row["path"], row["role"]): row for row in conn.execute("SELECT * FROM documents")}
         counts["removed"] -= len(known)
-        seen = set()
-        for source in sources:
-            role = source["role"]
-            for path in scan_source(source, warnings):
-                key = (str(path), role)
-                if key in seen or common.covering_source(key[0], role, sources) is not source:
+        seen, unreadable = set(), []
+        for key, path, source in scan_targets(sources, warnings):
+            role = key[1]
+            seen.add(key)
+            info = None
+            if is_sensitive_inside(key[0], source, sources):
+                sensitive.add(key[0])
+            row = known.get(key)
+            try:
+                info = path.stat()
+                if row and (row["mtime_ns"], row["size"]) == (info.st_mtime_ns, info.st_size):
+                    counts["unchanged"] += 1
                     continue
-                seen.add(key)
-                if is_sensitive_inside(key[0], source, sources):
-                    sensitive.add(key[0])
-                row = known.get(key)
-                try:
-                    info = path.stat()
-                    if row and (row["mtime_ns"], row["size"]) == (info.st_mtime_ns, info.st_size):
-                        counts["unchanged"] += 1
-                        continue
-                    if path.suffix.lower() == ".pdf" and not common.pdf_available():
-                        pdf_skipped += 1
-                        continue
-                    if info.st_size > common.MAX_FILE_BYTES:
-                        raise EditorError("TOO_LARGE", "ファイルが 50MB を超えています")
-                    digest = hashlib.sha256(path.read_bytes()).hexdigest()
-                    if row and row["sha256"] == digest:
-                        conn.execute("UPDATE documents SET mtime_ns = ?, mtime = ? WHERE id = ?",
-                                     (info.st_mtime_ns, common.iso_time(info.st_mtime), row["id"]))
-                        counts["unchanged"] += 1
-                        continue
-                    text = common.extract_text(path)
-                except (EditorError, OSError) as exc:
-                    counts["failed"] += 1
-                    warnings.append({"code": getattr(exc, "code", "READ_ERROR"), "path": str(path),
-                                     "message": str(exc)})
+                if path.suffix.lower() == ".pdf" and not common.pdf_available():
+                    pdf_skipped += 1
                     continue
-                if row:
-                    common.delete_document(conn, row["id"])
-                scope = common.effective_scope(key[0], sources)
-                if not insert_document(conn, path, role, source, scope, text, info, digest):
-                    warnings.append({"code": "EMPTY_TEXT", "path": str(path),
-                                     "message": "本文を取り出せませんでした"})
-                counts["updated" if row else "added"] += 1
+                if info.st_size > common.MAX_FILE_BYTES:
+                    raise EditorError("TOO_LARGE", "ファイルが 50MB を超えています")
+                digest = hashlib.sha256(path.read_bytes()).hexdigest()
+                if row and row["sha256"] == digest:
+                    conn.execute("UPDATE documents SET mtime_ns = ?, mtime = ? WHERE id = ?",
+                                 (info.st_mtime_ns, common.iso_time(info.st_mtime), row["id"]))
+                    counts["unchanged"] += 1
+                    continue
+                text = common.extract_text(path)
+            except (EditorError, OSError) as exc:
+                counts["failed"] += 1
+                if info:
+                    unreadable.append([*key, info.st_mtime_ns, info.st_size])
+                warnings.append({"code": getattr(exc, "code", "READ_ERROR"), "path": str(path),
+                                 "message": str(exc)})
+                continue
+            if row:
+                common.delete_document(conn, row["id"])
+            scope = common.effective_scope(key[0], sources)
+            if not insert_document(conn, path, role, source, scope, text, info, digest):
+                warnings.append({"code": "EMPTY_TEXT", "path": str(path),
+                                 "message": "本文を取り出せませんでした"})
+            counts["updated" if row else "added"] += 1
         for key, row in known.items():
             if key not in seen:
                 common.delete_document(conn, row["id"])
                 counts["removed"] += 1
         common.set_meta(conn, "built_sources", common.sources_fingerprint(sources))
+        common.set_meta(conn, "unreadable", json.dumps(unreadable, ensure_ascii=False))
         common.set_meta(conn, "built_at", common.iso_time(time.time()))
         conn.commit()
         documents = conn.execute("SELECT COUNT(*) FROM documents").fetchone()[0]

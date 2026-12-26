@@ -2,12 +2,14 @@
 """索引の状態確認、BM25 検索、文体アンカーの取得。結果は JSON で標準出力に返す。"""
 from __future__ import annotations
 
+import os
 import sys
 from contextlib import closing
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import common  # noqa: E402
+import indexer  # noqa: E402
 from common import EditorError  # noqa: E402
 
 MAX_ANCHORS = 3
@@ -43,12 +45,16 @@ def status() -> dict:
             result["last_built_at"] = common.get_meta(conn, "built_at")
             result["needs_build"] = bool(sources) and (
                 common.get_meta(conn, "built_sources") != common.sources_fingerprint(sources))
+            if sources:
+                result["changes"] = indexer.pending_changes(conn, sources)
+                result["needs_build"] = result["needs_build"] or any(result["changes"].values())
     result["has_style_anchor"] = any(result["style_anchors"].values())
     result["initialized"] = bool(sources) and result["documents"] > 0
     if not sources:
         result["next_action"] = (
-            "過去文書のパス（任意）を利用者に確認し、指定があれば add-source --path <PATH> --build を実行する。"
-            "未登録のまま進めてもよい")
+            "渡された文章だけで済む依頼（文字数の調整、誤字脱字の修正など）なら、質問せずに進める。"
+            "過去文書が役立つ依頼なら、パス（任意）を利用者に確認し、指定があれば add-source --path <PATH> --build を"
+            "実行する。未登録のまま進めてもよい")
     elif result["needs_build"] or not result["documents"]:
         result["next_action"] = "indexer.py build を実行する"
     return result
@@ -125,6 +131,21 @@ def style_anchors(conn, mode: str, scopes: list[str]) -> dict:
             "stats": aggregate_style(rows)}
 
 
+def outdated_paths(conn, paths) -> list[str]:
+    """索引を作った後に、変更・移動・削除された文書のパスを返す。"""
+    outdated = []
+    for path in dict.fromkeys(paths):
+        row = conn.execute("SELECT mtime_ns, size FROM documents WHERE path = ?", (path,)).fetchone()
+        try:
+            info = os.stat(path)
+        except OSError:
+            outdated.append(path)
+            continue
+        if (row["mtime_ns"], row["size"]) != (info.st_mtime_ns, info.st_size):
+            outdated.append(path)
+    return outdated
+
+
 def query(args) -> dict:
     if not common.index_path().exists():
         raise EditorError("NOT_INITIALIZED", "索引がありません。add-source と build を先に実行してください")
@@ -139,6 +160,12 @@ def query(args) -> dict:
         warnings = []
         if common.get_meta(conn, "built_sources") != common.sources_fingerprint(sources):
             warnings.append({"code": "NEEDS_BUILD", "message": "登録内容が変わっています。build を実行してください"})
+        samples = result.get("style_anchors", {}).get("samples", [])
+        outdated = outdated_paths(conn, [item["path"] for item in hits + samples])
+        if outdated:
+            warnings.append({"code": "INDEX_OUTDATED", "paths": outdated,
+                             "message": "索引を作った後に変更・移動・削除された文書です。抜粋を使わず、"
+                                        "build を実行してから検索し直してください"})
         if any(hit["scope"] == "confidential" for hit in hits):
             warnings.append({"code": "CONFIDENTIAL_INCLUDED",
                              "message": "機密文書の抜粋を含みます。公開する文章には使わないでください"})

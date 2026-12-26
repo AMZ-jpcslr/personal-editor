@@ -632,11 +632,13 @@ def check(args) -> dict:
     check_ng_words(prose, rules, args.mode, report)
     check_variants(prose, rules, args.mode, report)
     check_document_variants(prose, rules, report)
-    markers = list(_MARKER.finditer(prose))
+    # 表・引用・数式の中も提出物の一部なので、文体検査とは違って対象に含める
+    visible = common.mask_structure(text, keep_data=True)
+    markers = list(_MARKER.finditer(visible))
     metrics["needs_confirmation"] = len(markers)
     for marker in markers:
         report.add("warning", "NEEDS_CONFIRMATION", "未確認の事項が残っています",
-                   line=line_of(prose, marker.start()), found=marker.group(0))
+                   line=line_of(visible, marker.start()), found=marker.group(0))
     if args.source or (rules["facts"] and (args.mode != "article" or args.check_facts)):
         metrics["numbers"] = check_numbers(text, [Path(s).expanduser() for s in args.source], rules, report)
     truncated = {c: n for c, n in report.totals.items() if n > MAX_FINDINGS_PER_CODE}
